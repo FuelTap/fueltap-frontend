@@ -1,31 +1,15 @@
 "use client";
-import { fuelLiters, fuelType, weeks } from "@/lib/data/exports";
+import { fuelLiters, fuelType as fuelTypeOptions } from "@/lib/data/exports";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldError,
-} from "@/components/ui/field";
+import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import {
-  AlarmClockCheck,
-  Box,
-  CalendarDays,
-  ChevronDown,
-  Clock,
-  ClockFading,
-  LocateFixed,
-  User,
-  Users,
-} from "lucide-react";
+import { Clock, ClockFading } from "lucide-react";
 import { useOrder } from "@/context/OrderProvider";
 import { useRouter } from "next/navigation";
-import { registerationSchema } from "@/lib/validators/authSchema";
 import Searching from "./Searching";
+import { findNearbySuppliers } from "@/lib/server/orders";
+import { toast } from "@/components/ui/toast";
 
 const orderFrequency = [
   {
@@ -41,41 +25,70 @@ const orderFrequency = [
 ];
 
 const OrderStep2 = () => {
-  const { selectedAddress, orderType } = useOrder();
-  console.log("address :", selectedAddress);
+  const {
+    selectedAddress,
+    fuelType,
+    setFuelType,
+    quantity,
+    setQuantity,
+    frequency,
+    setFrequency,
+    setNearbySuppliers,
+    setSelectedSupplier,
+  } = useOrder();
   const { push, back } = useRouter();
-
-  const [frequency, setFrequency] = useState("One-Time");
-  const [type, setType] = useState("Petrol");
-  const [amount, setAmount] = useState(5);
-
-  const [time, setTime] = useState({ hour: "10", minute: "30" });
-  const [activeDay, setActiveDay] = useState("Monday");
-
   const [searching, setSearching] = useState(false);
 
-  const form = useForm({
-    resolver: zodResolver(registerationSchema),
-    defaultValues: {
-      fullName: "",
-      phone: "",
-    },
-  });
-  const onSubmit = (values: any) => {
-    const payload = {
-      ...values,
-      orderType,
-      frequency,
-      type,
-      amount,
-      time,
-      activeDay,
-    };
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedAddress?.display_name) {
+      toast.add({
+        type: "error",
+        description: "Please select a delivery address first.",
+      });
+      push("/user/order/location");
+      return;
+    }
 
-    // navigate to the searching route and pass the payload in location state
-    // push("searching");
+    if (!quantity || quantity < 1) {
+      toast.add({
+        type: "error",
+        description: "Please enter a valid fuel quantity.",
+      });
+      return;
+    }
+
     setSearching(true);
-  };
+    try {
+      const res = await findNearbySuppliers({
+        address: selectedAddress.display_name,
+        fueltype: fuelType,
+      });
+
+      if (!res.success || res.suppliers.length === 0) {
+        toast.add({
+          type: "error",
+          description:
+            res.message ||
+            "No nearby suppliers found for this location and fuel type.",
+        });
+        setNearbySuppliers([]);
+        setSelectedSupplier(null);
+        return;
+      }
+
+      setNearbySuppliers(res.suppliers);
+      setSelectedSupplier(null);
+      push("/user/order/suppliers-found");
+    } catch {
+      toast.add({
+        type: "error",
+        description: "Unable to search for nearby suppliers right now.",
+      });
+    } finally {
+      setSearching(false);
+    }
+  }
 
   return (
     <>
@@ -92,19 +105,19 @@ const OrderStep2 = () => {
           </p>
         </div>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} id="purchase-form">
+        <form onSubmit={handleSubmit} id="purchase-form">
           <FieldGroup>
             {/* fuel type */}
             <div className="mt-4">
               <h4 className="text-sm font-medium">Fuel Type</h4>
               <div className=" flex items-center justify-between   my-4 rounded-3xl">
-                {fuelType.map(({ text }) => (
+                {fuelTypeOptions.map(({ text }) => (
                   <Button
                     key={text}
                     type="button"
-                    className={` ${type === text ? "bg-primary text-white!" : "bg-transparent text-grey-800 hover:text-white"}  border border-grey-200 p-3 basis-[33%] rounded-[999px] h-9 md:h-11 flex items-center justify-center text-sm transition-all ease-in-out duration-150 `}
+                    className={` ${fuelType === text ? "bg-primary text-white!" : "bg-transparent text-grey-800 hover:text-white"}  border border-grey-200 p-3 basis-[33%] rounded-[999px] h-9 md:h-11 flex items-center justify-center text-sm transition-all ease-in-out duration-150 `}
                     onClick={() => {
-                      setType(text);
+                      setFuelType(text);
                     }}
                   >
                     {text}
@@ -123,7 +136,12 @@ const OrderStep2 = () => {
                   </span>
                   <Input
                     type="number"
-                    min={5}
+                    min={1}
+                    value={quantity || ""}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setQuantity(Number.isFinite(val) ? val : 0);
+                    }}
                     placeholder="Enter preferred quantity"
                     className="h-full! rounded-l-none! rounded-r-[999px]!"
                   />
@@ -132,10 +150,10 @@ const OrderStep2 = () => {
             </div>
 
             {/* or */}
-
             <div className="my-3 flex items-center justify-center">
               <small className="text-xs text-grey-800 font-medium">OR</small>
             </div>
+
             {/* quick picks */}
             <div className="">
               <h4 className="text-sm font-medium">Quick picks</h4>
@@ -144,9 +162,9 @@ const OrderStep2 = () => {
                   <Button
                     type="button"
                     key={text}
-                    className={` ${amount === text ? "bg-primary text-white!" : "bg-transparent hover:text-grey-200 text-grey-800"} border border-grey-200 p-3 basis-[24%] rounded-[999px] h-9 md:h-11 flex items-center justify-center text-sm transition-all ease-in-out duration-150 `}
+                    className={` ${quantity === text ? "bg-primary text-white!" : "bg-transparent hover:text-grey-200 text-grey-800"} border border-grey-200 p-3 basis-[24%] rounded-[999px] h-9 md:h-11 flex items-center justify-center text-sm transition-all ease-in-out duration-150 `}
                     onClick={() => {
-                      setAmount(text);
+                      setQuantity(text);
                     }}
                   >
                     <span>{text}L</span>
@@ -161,6 +179,7 @@ const OrderStep2 = () => {
               <div className="mt-1 flex gap-2 items-center justify-between">
                 {orderFrequency.map(({ icon, label, description }, index) => (
                   <button
+                    type="button"
                     className={`flex  w-full cursor-pointer  md:items-center flex-col md:flex-row  gap-2 rounded-lg border border-grey-200 p-3  ${frequency === label ? "border-primary-400 text-primary-400 bg-linear-to-br from-[#DDDEFC] to-[#E7F8F2]" : "bg-transparent text-black border-0"} hover:border-primary-400 hover:text-primary-400 hover:bg-linear-to-br hover:from-[#DDDEFC] hover:to-[#E7F8F2] transition-all duration-150 ease-in-out`}
                     key={index}
                     onClick={() => setFrequency(label)}
@@ -183,7 +202,6 @@ const OrderStep2 = () => {
             </div>
 
             {/* submit */}
-
             <div className="flex items-center gap-1 mt-auto!">
               <Button
                 variant={"outline"}
@@ -199,13 +217,7 @@ const OrderStep2 = () => {
 
               <Button
                 type="submit"
-                onClick={() => {
-                  setSearching(true);
-                  setTimeout(() => {
-                    setSearching(false);
-                    push("/user/order/suppliers-found");
-                  }, 3000);
-                }}
+                disabled={searching}
                 size={"full"}
                 className={`max-sm:p-2 basis-1/2`}
               >

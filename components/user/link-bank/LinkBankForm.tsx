@@ -56,7 +56,8 @@ const LinkBankForm = ({ onComplete }: Props) => {
               res.message || "Something went wrong, please try again later.",
           });
         }
-        const fetchedName = res.data.data?.account_name;
+        const fetchedName =
+          res.data?.data?.account_name || res.data?.data?.accountName || "";
         form.setValue("accountName", fetchedName);
         setUserAccountName(fetchedName);
         setResolved(true);

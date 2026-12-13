@@ -11,7 +11,7 @@ import {
 
 export async function getWalletBalance() {
   return await authenticatedApiRequest<void, { balance: number }>(
-    `api/v1/wallet/balance`,
+    `/api/v1/customer/wallet/balance`,
   );
 }
 
@@ -23,12 +23,67 @@ export async function getWalletBalance() {
 //   };
 // }
 export async function initializeAddFundToWallet(amount: number) {
-  return await authenticatedApiRequest<{ amount: number }, any>(
-    `api/v1/wallet/add-funds`,
-    "POST",
+  return await authenticatedApiRequest<
+    { amount: number },
     {
-      amount,
-    },
+      authorization_url: string;
+      access_code: string;
+      reference: string;
+    }
+  >(`/api/v1/customer/wallet/add-funds`, "POST", {
+    amount,
+  });
+}
+
+export async function verifyWalletDeposit(reference: string) {
+  const result = await authenticatedApiRequest<void, unknown>(
+    `/api/v1/customer/wallet/verify-deposit/${encodeURIComponent(reference)}`,
+    "GET",
+  );
+  if (result.success) {
+    revalidatePath(`/user`, "layout");
+  }
+  return result;
+}
+
+export type WalletTransaction = {
+  _id?: string;
+  id?: string;
+  type: "credit" | "debit" | string;
+  status: "pending" | "success" | "failed" | string;
+  amount: number;
+  title?: string;
+  description?: string;
+  reference?: string;
+  paymentMethod?: string;
+  createdAt?: string;
+  date?: string;
+};
+
+export type WalletTransactionsResponse = {
+  total: number;
+  page: number;
+  limit: number;
+  transactions?: WalletTransaction[];
+  data?: WalletTransaction[];
+};
+
+export async function getWalletTransactions(params?: {
+  type?: "credit" | "debit";
+  status?: "pending" | "success" | "failed";
+  limit?: number;
+  page?: number;
+}) {
+  const searchParams = new URLSearchParams();
+  if (params?.type) searchParams.set("type", params.type);
+  if (params?.status) searchParams.set("status", params.status);
+  if (params?.limit) searchParams.set("limit", String(params.limit));
+  if (params?.page) searchParams.set("page", String(params.page));
+
+  const query = searchParams.toString();
+  return await authenticatedApiRequest<void, WalletTransactionsResponse>(
+    `/api/v1/customer/wallet/transaction${query ? `?${query}` : ""}`,
+    "GET",
   );
 }
 
@@ -44,10 +99,10 @@ export async function setTransactionPin(payload: PinInput) {
   }
 
   const { pin } = validatedFields.data;
-  return await authenticatedApiRequest<{ pin: string }, { success: boolean }>(
-    `api/v1/wallet/set-transaction-pin`,
+  return await authenticatedApiRequest<{ pin: number }, { success: boolean }>(
+    `/api/v1/customer/wallet/set-transaction-pin`,
     "POST",
-    { pin },
+    { pin: Number(pin) },
   );
 }
 
@@ -59,8 +114,8 @@ export async function verifyBankDetails(
 ) {
   return await authenticatedApiRequest<
     { bankName: string; accountNumber: string },
-    any
-  >(`/api/v1/account/verify-bank`, "POST", {
+    { data?: { account_name?: string; accountName?: string } }
+  >(`/api/v1/customer/account/verify-bank`, "POST", {
     bankName: bankName,
     accountNumber: accountNumber,
   });
@@ -81,7 +136,7 @@ export async function addBankAccount(payload: BankAccountSchemaInput) {
   revalidateTag("user-profile", "max");
   revalidatePath(`/user`, "layout");
   return await authenticatedApiRequest<BankAccountSchemaInput, void>(
-    `/api/v1/account/add-bank`,
+    `/api/v1/customer/account/add-bank`,
     "POST",
     validate.data,
   );

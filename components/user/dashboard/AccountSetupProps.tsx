@@ -28,9 +28,9 @@ const getVerificationSteps = (
   },
   {
     type: "kyc",
-    header: "Verify your identity (Kyc temporarily set to true)",
+    header: "Verify your identity",
     subText: "Complete KYC to secure your account.",
-    isCompleted: kycDone, // kycDone,
+    isCompleted: kycDone,
     lockedReason: undefined,
     icon: <ShieldCheck className="text-green-500" />,
     actionLink: "/user/kyc",

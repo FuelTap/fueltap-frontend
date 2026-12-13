@@ -6,12 +6,16 @@ import {
   useState,
   ReactNode,
 } from "react";
+import type {
+  CreatedOrderReceipt,
+  NearbySupplierOption,
+} from "@/lib/server/orders";
 
 const ORDER_DRAFT_KEY = "fueltap-order-draft";
 
 export type OrderType = "personal" | "others" | "";
 
-interface SelectedAddress {
+export interface SelectedAddress {
   display_name: string;
   lat: string;
   lng: string;
@@ -21,6 +25,12 @@ interface OrderDraft {
   selectedAddress?: SelectedAddress;
   mapPosition: [number, number];
   orderType: OrderType;
+  fuelType: string;
+  quantity: number;
+  frequency: string;
+  nearbySuppliers: NearbySupplierOption[];
+  selectedSupplier: NearbySupplierOption | null;
+  createdOrder: CreatedOrderReceipt | null;
 }
 
 interface OrderContextType {
@@ -30,6 +40,18 @@ interface OrderContextType {
   setMapPosition: (position: [number, number]) => void;
   orderType: OrderType;
   setOrderType: (type: OrderType) => void;
+  fuelType: string;
+  setFuelType: (fuelType: string) => void;
+  quantity: number;
+  setQuantity: (quantity: number) => void;
+  frequency: string;
+  setFrequency: (frequency: string) => void;
+  nearbySuppliers: NearbySupplierOption[];
+  setNearbySuppliers: (suppliers: NearbySupplierOption[]) => void;
+  selectedSupplier: NearbySupplierOption | null;
+  setSelectedSupplier: (supplier: NearbySupplierOption | null) => void;
+  createdOrder: CreatedOrderReceipt | null;
+  setCreatedOrder: (order: CreatedOrderReceipt | null) => void;
 }
 
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
@@ -38,6 +60,16 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const [selectedAddress, setSelectedAddress] = useState<SelectedAddress>();
   const [mapPosition, setMapPosition] = useState<[number, number]>([0, 0]);
   const [orderType, setOrderType] = useState<OrderType>("");
+  const [fuelType, setFuelType] = useState<string>("Petrol");
+  const [quantity, setQuantity] = useState<number>(10);
+  const [frequency, setFrequency] = useState<string>("One-Time");
+  const [nearbySuppliers, setNearbySuppliers] = useState<
+    NearbySupplierOption[]
+  >([]);
+  const [selectedSupplier, setSelectedSupplier] =
+    useState<NearbySupplierOption | null>(null);
+  const [createdOrder, setCreatedOrder] =
+    useState<CreatedOrderReceipt | null>(null);
   const [hasLoadedDraft, setHasLoadedDraft] = useState(false);
 
   useEffect(() => {
@@ -50,6 +82,20 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         setSelectedAddress(draft.selectedAddress);
         setMapPosition(draft.mapPosition ?? [0, 0]);
         setOrderType(draft.orderType ?? "");
+        if (draft.fuelType) setFuelType(draft.fuelType);
+        if (typeof draft.quantity === "number" && draft.quantity > 0) {
+          setQuantity(draft.quantity);
+        }
+        if (draft.frequency) setFrequency(draft.frequency);
+        if (Array.isArray(draft.nearbySuppliers)) {
+          setNearbySuppliers(draft.nearbySuppliers);
+        }
+        if (draft.selectedSupplier !== undefined) {
+          setSelectedSupplier(draft.selectedSupplier);
+        }
+        if (draft.createdOrder !== undefined) {
+          setCreatedOrder(draft.createdOrder);
+        }
       }
     } catch (error) {
       console.error("Unable to restore order draft", error);
@@ -65,6 +111,12 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       selectedAddress,
       mapPosition,
       orderType,
+      fuelType,
+      quantity,
+      frequency,
+      nearbySuppliers,
+      selectedSupplier,
+      createdOrder,
     };
 
     try {
@@ -72,7 +124,18 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Unable to save order draft", error);
     }
-  }, [hasLoadedDraft, selectedAddress, mapPosition, orderType]);
+  }, [
+    hasLoadedDraft,
+    selectedAddress,
+    mapPosition,
+    orderType,
+    fuelType,
+    quantity,
+    frequency,
+    nearbySuppliers,
+    selectedSupplier,
+    createdOrder,
+  ]);
 
   return (
     <OrderContext.Provider
@@ -83,6 +146,18 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         setMapPosition,
         orderType,
         setOrderType,
+        fuelType,
+        setFuelType,
+        quantity,
+        setQuantity,
+        frequency,
+        setFrequency,
+        nearbySuppliers,
+        setNearbySuppliers,
+        selectedSupplier,
+        setSelectedSupplier,
+        createdOrder,
+        setCreatedOrder,
       }}
     >
       {children}
