@@ -210,7 +210,7 @@ export async function forgotPassword(data: { email: string }) {
 
 export async function resetPassword(data: {
   email: string;
-  token: string;
+  otp: string;
   new_password: string;
   confirm_password: string;
 }) {
@@ -274,22 +274,32 @@ export async function changePassword(payload: ChangePasswordSchemaInput) {
       status: string;
       message: string;
     }
-  >("/api/v1/auth/change-password", "PATCH", vaildate.data);
+  >("/api/v1/auth/change-password", "POST", vaildate.data);
+}
+
+// ========================================== UPDATE PROFILE===========================================
+
+export async function updateProfile(formData: FormData) {
+  return await authenticatedApiRequest<FormData, { user?: User }>(
+    "/api/v1/auth/update-profile",
+    "PUT",
+    formData,
+  );
 }
 
 // ========================================== DELETE ACCOUNT===========================================
 
-export async function deleteAccount() {
+export async function deleteAccount(password: string) {
   const result = await authenticatedApiRequest<
-    void,
+    { password: string },
     { status: string; message: string }
-  >("/api/v1/auth/delete-account", "DELETE", undefined, {
+  >("/api/v1/auth/delete-account", "DELETE", { password }, {
     skipAuthRedirect: true,
   });
 
   if (
     !result.success ||
-    ["error", "failed", "failure"].includes(result.status.toLowerCase())
+    ["error", "failed", "failure"].includes((result.status || "").toLowerCase())
   ) {
     return { ...result, success: false };
   }

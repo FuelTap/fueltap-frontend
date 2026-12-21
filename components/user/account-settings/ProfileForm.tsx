@@ -1,14 +1,13 @@
 "use client";
 
 import { useAuth } from "@/context/AuthProvider";
-import {
-  registerationSchema,
-  registrationInput,
-} from "@/lib/validators/authSchema";
-import { FilePen } from "lucide-react";
+import { FilePen, Loader2 } from "lucide-react";
 import { splitName } from "@/lib/helpers/help";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { updateProfile } from "@/lib/server/auth";
+import { toast } from "@/components/ui/toast";
+import { z } from "zod";
 
 import {
   Field,
@@ -22,23 +21,72 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 
+const profileUpdateSchema = z.object({
+  phoneNumber: z
+    .string()
+    .regex(/^[0-9]{7,15}$/, "Phone number must be 7 to 15 digits."),
+});
+
+type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
+
 const ProfileForm = () => {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
 
   const [showForm, setShowForm] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const form = useForm<registrationInput>({
-    resolver: zodResolver(registerationSchema),
+  const form = useForm<ProfileUpdateInput>({
+    resolver: zodResolver(profileUpdateSchema),
     defaultValues: {
-      fullName: user?.profile.fullName,
-      phone: user?.profile.phoneNumber,
+      phoneNumber: user?.profile.phoneNumber || "",
     },
   });
-  function onSubmit(data: registrationInput) {
-    return null;
-  }
 
-  const name = user?.profile.fullName;
+  async function onSubmit(data: ProfileUpdateInput) {
+    setIsSaving(true);
+    try {
+      const formData = new FormData();
+      formData.append("phone_number", data.phoneNumber);
+      if (avatarFile) {
+        formData.append("avatar", avatarFile);
+      }
+
+      const res = await updateProfile(formData);
+      if (!res.success) {
+        toast.add({
+          type: "error",
+          description: res.message || "Failed to update profile.",
+        });
+        return;
+      }
+
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                phoneNumber: data.phoneNumber,
+              },
+            }
+          : prev,
+      );
+      setAvatarFile(null);
+      setShowForm(false);
+      toast.add({
+        type: "success",
+        description: res.message || "Profile updated successfully.",
+      });
+    } catch {
+      toast.add({
+        type: "error",
+        description: "An error occurred while updating your profile.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   return (
     <article className="bg-yellow-100 border-[0.5px] rounded-2xl border-yellow-200 p-5 md:p-8 mb-3">
@@ -57,63 +105,43 @@ const ProfileForm = () => {
         {showForm ? (
           <form
             onSubmit={form.handleSubmit(onSubmit)}
-            className="w-full space-y-9"
+            className="w-full space-y-6"
             id="form"
           >
             <FieldGroup>
-              <div className="flex items-center justify-between">
-                <Controller
-                  control={form.control}
-                  name="fullName"
-                  render={({ field, fieldState }) => (
-                    <Field
-                      data-invalid={fieldState.invalid}
-                      className={"basis-[49%]"}
-                    >
-                      <FieldLabel
-                        htmlFor="full_name"
-                        className={"text-lg-medium"}
-                      >
-                        Full Name
-                      </FieldLabel>
-                      <Input
-                        id="full_name"
-                        disabled
-                        placeholder="Ochife Ogechukwu"
-                        {...field}
-                      />
-
-                      {fieldState.error && fieldState.invalid && (
-                        <FieldError errors={[fieldState.error]} />
-                      )}
-                    </Field>
-                  )}
-                />
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <Field className="basis-[49%]">
+                  <FieldLabel htmlFor="full_name" className="text-lg-medium">
+                    Full Name
+                  </FieldLabel>
+                  <Input
+                    id="full_name"
+                    disabled
+                    value={user?.profile.fullName || ""}
+                  />
+                </Field>
 
                 <Controller
                   control={form.control}
-                  name="phone"
+                  name="phoneNumber"
                   render={({ field, fieldState }) => (
                     <Field
                       data-invalid={fieldState.invalid}
-                      className={"basis-[49%]"}
+                      className="basis-[49%]"
                     >
-                      <FieldLabel htmlFor="phone" className={"text-lg-medium"}>
+                      <FieldLabel htmlFor="phone" className="text-lg-medium">
                         Phone Number
                       </FieldLabel>
 
                       <Input
                         id="phone"
-                        placeholder="90 22473 2723"
-                        disabled
+                        placeholder="08012345678"
                         inputMode="numeric"
                         onInput={(e: React.FormEvent<HTMLInputElement>) => {
                           const target = e.target as HTMLInputElement;
                           target.value = target.value.replace(/[^0-9]/g, "");
                         }}
-                        className={
-                          "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:border-l-0 focus-visible:ring-[1px]"
-                        }
+                        className="focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[1px]"
                         {...field}
                       />
 
@@ -124,17 +152,32 @@ const ProfileForm = () => {
                   )}
                 />
               </div>
+
+              <Field>
+                <FieldLabel htmlFor="avatar" className="text-lg-medium">
+                  Profile Photo (optional)
+                </FieldLabel>
+                <Input
+                  id="avatar"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
+                />
+              </Field>
+
               <div className="flex items-center gap-4">
                 <Button
                   type="submit"
-                  disabled
-                  variant={"secondary"}
+                  disabled={isSaving}
+                  variant="secondary"
                   className="text-md-medium"
                 >
+                  {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
                   Save Changes
                 </Button>
                 <Button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => setShowForm(false)}
                   className="text-md-medium bg-transparent text-black hover:text-white"
                 >

@@ -20,7 +20,7 @@ export async function submitIdentity(payload: IdentityInput) {
     }
 
     return authenticatedApiRequest(
-      "api/v1/kyc/identity",
+      "/api/v1/customer/kyc/identity",
       "POST",
       validated.data,
     );
@@ -42,8 +42,58 @@ export async function submitProofOfAddress(payload: FormData) {
 
     const body = new FormData();
     for (const file of validated.data) body.append("file", file);
-    return authenticatedApiRequest("api/v1/kyc/proof-of-address", "POST", body);
+    return authenticatedApiRequest(
+      "/api/v1/customer/kyc/proof-of-address",
+      "POST",
+      body,
+    );
   } catch (error) {
     console.log(error);
+  }
+}
+
+export async function submitLiveness(payload: FormData) {
+  try {
+    const file = payload.get("video");
+    if (!(file instanceof File) || file.size === 0) {
+      return {
+        success: false,
+        status: "error",
+        message: "Please select or record a liveness video.",
+      };
+    }
+
+    const allowedTypes = [
+      "video/mp4",
+      "video/quicktime",
+      "video/x-msvideo",
+      "video/webm",
+    ];
+    if (file.type && !allowedTypes.includes(file.type)) {
+      return {
+        success: false,
+        status: "error",
+        message: "Only MP4, MOV, AVI, and WebM videos are supported.",
+      };
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return {
+        success: false,
+        status: "error",
+        message: "Video must be 5 MB or smaller.",
+      };
+    }
+
+    const body = new FormData();
+    body.append("video", file);
+    return authenticatedApiRequest("/api/v1/customer/kyc/liveness", "POST", body);
+  } catch (error) {
+    console.log(error);
+    return {
+      success: false,
+      status: "error",
+      message: "Failed to upload liveness video.",
+    };
   }
 }

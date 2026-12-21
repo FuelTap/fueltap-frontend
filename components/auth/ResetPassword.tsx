@@ -54,14 +54,14 @@ export default function ResetPassword() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const token = searchParams.get("token");
+  const token = searchParams.get("token") || searchParams.get("otp");
   const email = searchParams.get("email");
 
   async function onSubmit(data: PasswordInput) {
     const payload = {
       new_password: data.password,
       confirm_password: data.confirmPassword,
-      token: token!,
+      otp: token!,
       email: email!,
     };
 

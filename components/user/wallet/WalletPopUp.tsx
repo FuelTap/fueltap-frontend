@@ -1,7 +1,6 @@
 "use client";
 import {
   AlertDialog,
-  AlertDialogCancel,
   AlertDialogPopup,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -10,38 +9,75 @@ import {
   AlertDialogTrigger,
 } from "@/components/animate-ui/components/base/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError } from "@/components/ui/field";
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { PinInput, pinSchema } from "@/lib/validators/WalletSchema";
+import { formatCurrency } from "@/lib/helpers/help";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { ChevronLeft, Wallet } from "lucide-react";
+import { ChevronLeft, Loader2 } from "lucide-react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
 
-const WalletPopup = ({ OnPay }: { OnPay: () => void }) => {
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<PinInput>({
-    resolver: zodResolver(pinSchema),
+const confirmPinSchema = z.object({
+  pin: z
+    .string()
+    .regex(/^\d{4}$/, "PIN must be exactly 4 digits"),
+});
+
+type ConfirmPinInput = z.infer<typeof confirmPinSchema>;
+
+interface WalletPopupProps {
+  amount: number;
+  walletBalance: number;
+  disabled?: boolean;
+  OnPay: (pin: string) => Promise<boolean | void> | boolean | void;
+}
+
+const WalletPopup = ({
+  amount,
+  walletBalance,
+  disabled,
+  OnPay,
+}: WalletPopupProps) => {
+  const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const { control, handleSubmit, reset } = useForm<ConfirmPinInput>({
+    resolver: zodResolver(confirmPinSchema),
     defaultValues: {
       pin: "",
     },
   });
 
+  const balanceAfter = walletBalance - amount;
+
+  async function onSubmit(data: ConfirmPinInput) {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await OnPay(data.pin);
+      if (result !== false) {
+        reset();
+        setOpen(false);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
+        disabled={disabled}
         className={`${buttonVariants({
           size: "full",
         })} rounded-[999px]! text-white max-sm:p-2 basis-1/2`}
       >
-        Pay ₦12,350
+        Pay {formatCurrency(amount)}
       </AlertDialogTrigger>
 
       <AlertDialogPopup className="z-2000">
@@ -49,7 +85,7 @@ const WalletPopup = ({ OnPay }: { OnPay: () => void }) => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {}}
+              onClick={() => setOpen(false)}
               aria-label="Back to order details"
               className="flex size-7 items-center justify-center rounded-full bg-neutra-500 md:size-10"
             >
@@ -65,13 +101,16 @@ const WalletPopup = ({ OnPay }: { OnPay: () => void }) => {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="text-center">
-          <h1 className="text-3xl font-semibold">₦22,150</h1>
+          <h1 className="text-3xl font-semibold">{formatCurrency(amount)}</h1>
           <p className="text-sm text-neutra-800">
-            Balance after payment: ₦23,200
+            Balance after payment:{" "}
+            {balanceAfter >= 0
+              ? formatCurrency(balanceAfter)
+              : `-${formatCurrency(Math.abs(balanceAfter))}`}
           </p>
         </div>
 
-        <form action="">
+        <form onSubmit={handleSubmit(onSubmit)}>
           <Controller
             control={control}
             name="pin"
@@ -120,16 +159,14 @@ const WalletPopup = ({ OnPay }: { OnPay: () => void }) => {
             )}
           />
           <AlertDialogFooter>
-            {/* IMPORTANT: use Button, not AlertDialogAction */}
             <Button
+              type="submit"
               size={"full"}
-              className=" text-white mt-5"
-              onClick={() => {
-                console.log("pay");
-                OnPay();
-              }}
+              disabled={submitting}
+              className="text-white mt-5"
             >
-              Confirm ₦12,350
+              {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Confirm {formatCurrency(amount)}
             </Button>
           </AlertDialogFooter>
         </form>

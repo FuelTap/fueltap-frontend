@@ -18,8 +18,8 @@ export const PageLinks = [
   { name: "Home", path: "/" },
   { name: "Orders", path: "/user/orders" },
   { name: "Price Display", path: "/user/prices" },
-  { name: "Account", path: "/user" },
-  { name: "Contact us", path: "/contact-us" },
+  { name: "Account", path: "/user/dashboard" },
+  { name: "Contact us", path: "/support" },
 ];
 
 // fuel type

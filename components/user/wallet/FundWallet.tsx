@@ -68,10 +68,13 @@ const FundWallet = ({ onClose }: FundWalletProp) => {
       if (response.status === "success") {
         toast.add({
           type: "success",
-          description: response.message,
+          description: response.message || "Redirecting to payment...",
         });
-        // const { authorization_url, access_code, referecne } = response?.data;
-        // window.location.href = authorization_url;
+        const authorizationUrl = response.data?.authorization_url;
+        if (authorizationUrl) {
+          window.location.assign(authorizationUrl);
+          return;
+        }
       }
     } catch (error) {
       if (error instanceof Error) {

@@ -90,7 +90,7 @@ export default function SearchAddressInput() {
                 setQuery(item.display_name);
                 setShowResults(false);
                 setSelectedAddress(selected);
-                push("/order/step-2");
+                push("/user/order/step-2");
               }}
             >
               {item.display_name}
