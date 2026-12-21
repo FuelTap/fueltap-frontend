@@ -1,8 +1,6 @@
 "use server";
 
-// There is no prices endpoint on the backend yet, so these actions serve mock
-// data. When the endpoint exists, replace the bodies with
-// authenticatedApiRequest calls and keep the return types unchanged.
+import { authenticatedApiRequest } from "@/lib/helpers/fetch/authenticatedApiRequest";
 
 export type FuelType = "Petrol" | "Diesel" | "Cooking Gas";
 
@@ -29,122 +27,116 @@ export type SupplierPriceResult =
   | { success: true; supplier: SupplierPrice }
   | { success: false; message: string };
 
-// ========================MOCK DATA========================
-// Switch this to preview each state from the designs.
-// "update-failed" loads once, then fails every later "Refresh all prices".
-type MockScenario =
-  | "success"
-  | "card-error"
-  | "no-suppliers"
-  | "network"
-  | "unavailable"
-  | "update-failed";
-
-const MOCK_SCENARIO = "success" as MockScenario;
-
-const MOCK_DELAY_MS = 500;
-
-let mockLoadCount = 0;
-
-const mockStations = [
-  {
-    key: "total",
-    supplierName: "Total Energies",
-    logoUrl: "/assets/user/total.png",
-    location: "VI, Lagos",
-    deliveryTime: "1-2hrs",
-    prices: { Petrol: 980, Diesel: 1150, "Cooking Gas": 1250 },
-  },
-  {
-    key: "mobil",
-    supplierName: "Mobil",
-    logoUrl: null,
-    location: "VI, Lagos",
-    deliveryTime: "1-2hrs",
-    prices: { Petrol: 985, Diesel: 1140, "Cooking Gas": 1270 },
-  },
-  {
-    key: "sobaz",
-    supplierName: "Sobaz",
-    logoUrl: null,
-    location: "Lekki, Lagos",
-    deliveryTime: "1-2hrs",
-    prices: { Petrol: 982, Diesel: 1160, "Cooking Gas": 1240 },
-  },
-  {
-    key: "nnpc",
-    supplierName: "NNPC Mega Station",
-    logoUrl: null,
-    location: "Ikoyi, Lagos",
-    deliveryTime: "2-3hrs",
-    prices: { Petrol: 990, Diesel: 1135, "Cooking Gas": 1260 },
-  },
-  {
-    key: "conoil",
-    supplierName: "Conoil",
-    logoUrl: null,
-    location: "Ajah, Lagos",
-    deliveryTime: "2-3hrs",
-    prices: { Petrol: 995, Diesel: 1170, "Cooking Gas": 1255 },
-  },
-  {
-    key: "oando",
-    supplierName: "Oando",
-    logoUrl: null,
-    location: "Yaba, Lagos",
-    deliveryTime: "1-2hrs",
-    prices: { Petrol: 987, Diesel: 1155, "Cooking Gas": 1265 },
-  },
-] satisfies {
-  key: string;
-  supplierName: string;
-  logoUrl: string | null;
-  location: string;
-  deliveryTime: string;
-  prices: Record<FuelType, number>;
-}[];
-
-function buildMockSuppliers(): SupplierPrice[] {
-  const lastUpdated = new Date(Date.now() - 20 * 60 * 1000).toISOString();
-
-  return mockStations.flatMap((station) =>
-    (Object.keys(station.prices) as FuelType[]).map((fuelType) => ({
-      id: `${station.key}-${fuelType.toLowerCase().replace(" ", "-")}`,
-      supplierName: station.supplierName,
-      logoUrl: station.logoUrl,
-      fuelType,
-      pricePerLitre: station.prices[fuelType],
-      location: station.location,
-      deliveryTime: station.deliveryTime,
-      lastUpdated,
-      status:
-        MOCK_SCENARIO === "card-error" && station.key === "mobil"
-          ? "error"
-          : "available",
-    })),
-  );
+function normalizeFuelType(raw?: string): FuelType {
+  const value = (raw || "").toLowerCase();
+  if (value.includes("diesel") || value.includes("ago")) return "Diesel";
+  if (
+    value.includes("gas") ||
+    value.includes("lpg") ||
+    value.includes("cooking")
+  ) {
+    return "Cooking Gas";
+  }
+  return "Petrol";
 }
 
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function normalizePrices(rawData: unknown): SupplierPrice[] {
+  const list = Array.isArray(rawData)
+    ? rawData
+    : rawData && typeof rawData === "object"
+      ? ((rawData as Record<string, unknown>).prices ??
+        (rawData as Record<string, unknown>).suppliers ??
+        (rawData as Record<string, unknown>).products ??
+        (rawData as Record<string, unknown>).items ??
+        (rawData as Record<string, unknown>).data ??
+        [])
+      : [];
+
+  if (!Array.isArray(list)) return [];
+
+  const now = new Date().toISOString();
+  const normalized: SupplierPrice[] = [];
+
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const station = rec.station as Record<string, unknown> | undefined;
+    const product = rec.product as Record<string, unknown> | undefined;
+
+    const rawPrice =
+      rec.pricePerLitre ??
+      rec.price ??
+      product?.price ??
+      product?.pricePerLitre;
+    const numericPrice = Number(rawPrice);
+    const hasPrice = Number.isFinite(numericPrice) && numericPrice > 0;
+
+    const supplierName = String(
+      rec.supplierName ??
+        rec.stationName ??
+        station?.name ??
+        rec.name ??
+        "Fuel Station",
+    );
+    const fuelType = normalizeFuelType(
+      String(
+        rec.fuelType ??
+          rec.fueltype ??
+          rec.productName ??
+          product?.name ??
+          rec.name ??
+          "petrol",
+      ),
+    );
+    const id = String(
+      rec.id ??
+        rec._id ??
+        product?._id ??
+        `${supplierName.toLowerCase().replace(/\s+/g, "-")}-${fuelType.toLowerCase().replace(/\s+/g, "-")}-${i}`,
+    );
+
+    normalized.push({
+      id,
+      supplierName,
+      logoUrl:
+        typeof rec.logoUrl === "string"
+          ? rec.logoUrl
+          : typeof station?.logoUrl === "string"
+            ? station.logoUrl
+            : null,
+      fuelType,
+      pricePerLitre: hasPrice ? numericPrice : 0,
+      location: String(
+        rec.location ?? rec.address ?? station?.address ?? "Nearby",
+      ),
+      deliveryTime: String(rec.deliveryTime ?? "1-2hrs"),
+      lastUpdated: String(rec.lastUpdated ?? rec.updatedAt ?? now),
+      status: hasPrice ? "available" : "error",
+    });
+  }
+
+  return normalized;
 }
 
 // ========================GET PRICES========================
 export async function getFuelPrices(): Promise<PricesResult> {
-  await wait(MOCK_DELAY_MS);
+  const res = await authenticatedApiRequest<void, unknown>(
+    "/api/v1/customer/prices",
+    "GET",
+  );
 
-  mockLoadCount += 1;
-
-  if (MOCK_SCENARIO === "network" || MOCK_SCENARIO === "unavailable") {
-    return { success: false, reason: MOCK_SCENARIO };
-  }
-  if (MOCK_SCENARIO === "update-failed" && mockLoadCount > 1) {
-    return { success: false, reason: "network" };
+  if (!res.success) {
+    const msg = (res.message || "").toLowerCase();
+    const reason: PricesErrorReason = msg.includes("network")
+      ? "network"
+      : "unavailable";
+    return { success: false, reason };
   }
 
   return {
     success: true,
-    suppliers: MOCK_SCENARIO === "no-suppliers" ? [] : buildMockSuppliers(),
+    suppliers: normalizePrices(res.data),
     syncedAt: new Date().toISOString(),
   };
 }
@@ -153,19 +145,18 @@ export async function getFuelPrices(): Promise<PricesResult> {
 export async function refreshSupplierPrice(
   id: string,
 ): Promise<SupplierPriceResult> {
-  await wait(MOCK_DELAY_MS);
+  const res = await getFuelPrices();
+  if (!res.success) {
+    return { success: false, message: "Unable to refresh supplier price." };
+  }
 
-  const supplier = buildMockSuppliers().find((item) => item.id === id);
+  const supplier = res.suppliers.find((item) => item.id === id);
   if (!supplier) {
     return { success: false, message: "Supplier not found." };
   }
 
   return {
     success: true,
-    supplier: {
-      ...supplier,
-      status: "available",
-      lastUpdated: new Date().toISOString(),
-    },
+    supplier,
   };
 }

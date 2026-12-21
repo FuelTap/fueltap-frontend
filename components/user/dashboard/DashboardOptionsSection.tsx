@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CustomerOrderRecord } from "@/lib/server/orders";
+import type { SupplierPrice } from "@/lib/server/prices";
 import ActiveOrderDashboard from "./ActiveOrderDashboard";
 import BestPrices from "./BestPrices";
 import ReOrder from "./ReOrder";
@@ -29,8 +30,10 @@ export function formatOrderSummary(order: CustomerOrderRecord) {
 
 const DashboardOptionsSection = ({
   orders = [],
+  bestPrices = [],
 }: {
   orders?: CustomerOrderRecord[];
+  bestPrices?: SupplierPrice[];
 }) => {
   const activeOrder = orders.find((o) =>
     ["pending", "confirmed", "in-transit"].includes(
@@ -65,9 +68,13 @@ const DashboardOptionsSection = ({
       </div>
 
       <div className="flex items-center gap-4 flex-col lg:flex-row">
-        {[1, 2].map((_, index) => (
-          <BestPrices key={index} />
-        ))}
+        {bestPrices.length > 0 ? (
+          bestPrices.map((supplier) => (
+            <BestPrices key={supplier.id} supplier={supplier} />
+          ))
+        ) : (
+          <BestPrices />
+        )}
       </div>
 
       {/* upcoming orders */}

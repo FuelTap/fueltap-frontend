@@ -27,6 +27,11 @@ const orderFrequency = [
 const OrderStep2 = () => {
   const {
     selectedAddress,
+    orderType,
+    recipientName,
+    setRecipientName,
+    recipientPhone,
+    setRecipientPhone,
     fuelType,
     setFuelType,
     quantity,
@@ -54,6 +59,17 @@ const OrderStep2 = () => {
       toast.add({
         type: "error",
         description: "Please enter a valid fuel quantity.",
+      });
+      return;
+    }
+
+    if (
+      orderType === "others" &&
+      (!recipientName.trim() || !recipientPhone.trim())
+    ) {
+      toast.add({
+        type: "error",
+        description: "Please enter the recipient's name and phone number.",
       });
       return;
     }
@@ -172,6 +188,29 @@ const OrderStep2 = () => {
                 ))}
               </div>
             </div>
+
+            {/* Recipient details when ordering for a friend */}
+            {orderType === "others" && (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div>
+                  <h4 className="mb-1 text-sm font-medium">Recipient Name</h4>
+                  <Input
+                    value={recipientName}
+                    onChange={(e) => setRecipientName(e.target.value)}
+                    placeholder="Enter recipient name"
+                  />
+                </div>
+                <div>
+                  <h4 className="mb-1 text-sm font-medium">Recipient Phone</h4>
+                  <Input
+                    value={recipientPhone}
+                    inputMode="tel"
+                    onChange={(e) => setRecipientPhone(e.target.value)}
+                    placeholder="e.g. 08012345678"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Frequency */}
             <div className="">

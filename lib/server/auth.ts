@@ -274,7 +274,7 @@ export async function changePassword(payload: ChangePasswordSchemaInput) {
       status: string;
       message: string;
     }
-  >("/api/v1/auth/change-password", "PATCH", vaildate.data);
+  >("/api/v1/auth/change-password", "POST", vaildate.data);
 }
 
 // ========================================== UPDATE PROFILE===========================================

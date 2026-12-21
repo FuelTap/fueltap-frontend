@@ -6,14 +6,57 @@ import { Clock, Fuel, MapPin } from "lucide-react";
 import DownloadReceiptButton from "@/components/user/order/DownloadReceiptButton";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { useOrder } from "@/context/OrderProvider";
 import { formatCurrency } from "@/lib/helpers/help";
 import type { ReceiptTransaction } from "@/lib/helpers/receipt";
+import { getOrderDetails } from "@/lib/server/orders";
 
 export default function OrderReceipt() {
-  const { createdOrder } = useOrder();
+  const { createdOrder, setCreatedOrder } = useOrder();
+  const searchParams = useSearchParams();
+  const orderIdParam = searchParams.get("orderId");
 
-  const orderId = createdOrder?.orderId ?? "FT-ORDER";
+  useEffect(() => {
+    if (!orderIdParam || createdOrder?.orderId === orderIdParam) return;
+    let active = true;
+    getOrderDetails(orderIdParam)
+      .then((res) => {
+        if (!active || !res.success || !res.data) return;
+        const order = res.data.order ?? res.data;
+        const item = order.items?.[0];
+        const qty = item?.quantity ?? 0;
+        const unitPrice = item?.pricePerLitre ?? item?.price ?? 0;
+        setCreatedOrder({
+          orderId: order._id || order.id || order.orderNumber || orderIdParam,
+          stationName:
+            order.station?.stationName ||
+            order.station?.name ||
+            order.manager?.stationName ||
+            order.manager?.name ||
+            order.supplierName ||
+            "FuelTap Supplier",
+          fuelType:
+            item?.fuelType || item?.productName || item?.name || "Fuel",
+          quantity: qty,
+          pricePerLitre: unitPrice,
+          deliveryAddress: order.deliveryAddress || "Delivery address",
+          deliveryFee: 0,
+          serviceCharge: 0,
+          totalAmount: order.totalAmount ?? qty * unitPrice,
+          status: order.status || "confirmed",
+          createdAt: order.createdAt || new Date().toISOString(),
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [orderIdParam, createdOrder?.orderId, setCreatedOrder]);
+
+  const orderId = createdOrder?.orderId ?? orderIdParam ?? "FT-ORDER";
   const quantity = createdOrder?.quantity ?? 0;
   const fuelType = createdOrder?.fuelType ?? "Fuel";
   const pricePerLitre = createdOrder?.pricePerLitre ?? 0;

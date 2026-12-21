@@ -28,7 +28,12 @@ export type OrderItemPayload = {
 
 export type CreateOrderPayload = {
   managerId: string;
-  deliveryAddress?: string;
+  deliveryAddress: string;
+  paymentPin: string;
+  orderFor?: "self" | "friend";
+  recipientName?: string;
+  recipientPhone?: string;
+  frequency?: "one-time" | "recurring";
   items: OrderItemPayload[];
 };
 
@@ -218,6 +223,13 @@ export async function createOrder(payload: CreateOrderPayload) {
   }
 
   return res;
+}
+
+export async function getOrderDetails(orderId: string) {
+  return await authenticatedApiRequest<
+    void,
+    { order?: CustomerOrderRecord } & CustomerOrderRecord
+  >(`/api/v1/customer/orders/${encodeURIComponent(orderId)}`, "GET");
 }
 
 export async function getOrderHistory(params?: {

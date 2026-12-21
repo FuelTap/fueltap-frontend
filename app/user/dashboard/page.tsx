@@ -1,5 +1,6 @@
 import Dashboard from "@/components/user/dashboard/Dashboard";
 import { getOrderHistory } from "@/lib/server/orders";
+import { getFuelPrices } from "@/lib/server/prices";
 import { getWalletBalance, verifyWalletDeposit } from "@/lib/server/wallet";
 import { Metadata } from "next";
 
@@ -18,15 +19,24 @@ export default async function DashboardPage({
     await verifyWalletDeposit(reference);
   }
 
-  const [balanceRes, ordersRes] = await Promise.all([
+  const [balanceRes, ordersRes, pricesRes] = await Promise.all([
     getWalletBalance(),
     getOrderHistory({ page: 1, limit: 50 }),
+    getFuelPrices(),
   ]);
+
+  const bestPrices = pricesRes.success
+    ? pricesRes.suppliers
+        .filter((s) => s.status === "available")
+        .sort((a, b) => a.pricePerLitre - b.pricePerLitre)
+        .slice(0, 2)
+    : [];
 
   return (
     <Dashboard
       balance={balanceRes.data?.balance ?? 0}
       orders={ordersRes.orders}
+      bestPrices={bestPrices}
     />
   );
 }

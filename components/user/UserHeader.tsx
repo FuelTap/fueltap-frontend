@@ -34,7 +34,9 @@ export default function UserHeader() {
   // dropdown would scroll away with the page. Lock scrolling while they're open.
   useScrollLock(
     menuOpen ||
-      (accountOpen && window.matchMedia("(max-width: 767px)").matches),
+      (accountOpen &&
+        typeof window !== "undefined" &&
+        window.matchMedia("(max-width: 767px)").matches),
   );
 
   // Close the nav menu with the Escape key.

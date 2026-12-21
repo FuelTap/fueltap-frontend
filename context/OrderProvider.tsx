@@ -25,6 +25,8 @@ interface OrderDraft {
   selectedAddress?: SelectedAddress;
   mapPosition: [number, number];
   orderType: OrderType;
+  recipientName: string;
+  recipientPhone: string;
   fuelType: string;
   quantity: number;
   frequency: string;
@@ -40,6 +42,10 @@ interface OrderContextType {
   setMapPosition: (position: [number, number]) => void;
   orderType: OrderType;
   setOrderType: (type: OrderType) => void;
+  recipientName: string;
+  setRecipientName: (name: string) => void;
+  recipientPhone: string;
+  setRecipientPhone: (phone: string) => void;
   fuelType: string;
   setFuelType: (fuelType: string) => void;
   quantity: number;
@@ -60,6 +66,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const [selectedAddress, setSelectedAddress] = useState<SelectedAddress>();
   const [mapPosition, setMapPosition] = useState<[number, number]>([0, 0]);
   const [orderType, setOrderType] = useState<OrderType>("");
+  const [recipientName, setRecipientName] = useState<string>("");
+  const [recipientPhone, setRecipientPhone] = useState<string>("");
   const [fuelType, setFuelType] = useState<string>("Petrol");
   const [quantity, setQuantity] = useState<number>(10);
   const [frequency, setFrequency] = useState<string>("One-Time");
@@ -73,35 +81,50 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const [hasLoadedDraft, setHasLoadedDraft] = useState(false);
 
   useEffect(() => {
-    try {
-      const savedDraft = sessionStorage.getItem(ORDER_DRAFT_KEY);
+    let active = true;
 
-      if (savedDraft) {
-        const draft = JSON.parse(savedDraft) as Partial<OrderDraft>;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const savedDraft = sessionStorage.getItem(ORDER_DRAFT_KEY);
 
-        setSelectedAddress(draft.selectedAddress);
-        setMapPosition(draft.mapPosition ?? [0, 0]);
-        setOrderType(draft.orderType ?? "");
-        if (draft.fuelType) setFuelType(draft.fuelType);
-        if (typeof draft.quantity === "number" && draft.quantity > 0) {
-          setQuantity(draft.quantity);
+        if (savedDraft) {
+          const draft = JSON.parse(savedDraft) as Partial<OrderDraft>;
+
+          setSelectedAddress(draft.selectedAddress);
+          setMapPosition(draft.mapPosition ?? [0, 0]);
+          setOrderType(draft.orderType ?? "");
+          if (typeof draft.recipientName === "string") {
+            setRecipientName(draft.recipientName);
+          }
+          if (typeof draft.recipientPhone === "string") {
+            setRecipientPhone(draft.recipientPhone);
+          }
+          if (draft.fuelType) setFuelType(draft.fuelType);
+          if (typeof draft.quantity === "number" && draft.quantity > 0) {
+            setQuantity(draft.quantity);
+          }
+          if (draft.frequency) setFrequency(draft.frequency);
+          if (Array.isArray(draft.nearbySuppliers)) {
+            setNearbySuppliers(draft.nearbySuppliers);
+          }
+          if (draft.selectedSupplier !== undefined) {
+            setSelectedSupplier(draft.selectedSupplier);
+          }
+          if (draft.createdOrder !== undefined) {
+            setCreatedOrder(draft.createdOrder);
+          }
         }
-        if (draft.frequency) setFrequency(draft.frequency);
-        if (Array.isArray(draft.nearbySuppliers)) {
-          setNearbySuppliers(draft.nearbySuppliers);
-        }
-        if (draft.selectedSupplier !== undefined) {
-          setSelectedSupplier(draft.selectedSupplier);
-        }
-        if (draft.createdOrder !== undefined) {
-          setCreatedOrder(draft.createdOrder);
-        }
+      } catch (error) {
+        console.error("Unable to restore order draft", error);
+      } finally {
+        setHasLoadedDraft(true);
       }
-    } catch (error) {
-      console.error("Unable to restore order draft", error);
-    } finally {
-      setHasLoadedDraft(true);
-    }
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -111,6 +134,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       selectedAddress,
       mapPosition,
       orderType,
+      recipientName,
+      recipientPhone,
       fuelType,
       quantity,
       frequency,
@@ -129,6 +154,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     selectedAddress,
     mapPosition,
     orderType,
+    recipientName,
+    recipientPhone,
     fuelType,
     quantity,
     frequency,
@@ -146,6 +173,10 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         setMapPosition,
         orderType,
         setOrderType,
+        recipientName,
+        setRecipientName,
+        recipientPhone,
+        setRecipientPhone,
         fuelType,
         setFuelType,
         quantity,

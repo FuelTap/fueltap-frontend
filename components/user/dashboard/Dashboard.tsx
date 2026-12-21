@@ -4,6 +4,7 @@ import QuickStats from "@/components/user/dashboard/QuickStats";
 import { useTimeOfDay } from "@/hooks/useTimeOfDay";
 import { useAuth } from "@/context/AuthProvider";
 import type { CustomerOrderRecord } from "@/lib/server/orders";
+import type { SupplierPrice } from "@/lib/server/prices";
 import AccountSetupProps from "./AccountSetupProps";
 import OrderFuelCard from "./OrderFuelCard";
 import DashboardOptionsSection from "./DashboardOptionsSection";
@@ -11,9 +12,14 @@ import DashboardOptionsSection from "./DashboardOptionsSection";
 interface Props {
   balance: number;
   orders?: CustomerOrderRecord[];
+  bestPrices?: SupplierPrice[];
 }
 
-export default function Dashboard({ balance, orders = [] }: Props) {
+export default function Dashboard({
+  balance,
+  orders = [],
+  bestPrices = [],
+}: Props) {
   const { user } = useAuth();
 
   const kycSubmitted =
@@ -66,7 +72,7 @@ export default function Dashboard({ balance, orders = [] }: Props) {
               />
             </div>
 
-            <DashboardOptionsSection orders={orders} />
+            <DashboardOptionsSection orders={orders} bestPrices={bestPrices} />
           </section>
         ) : (
           <AccountSetupProps

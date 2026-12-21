@@ -18,6 +18,9 @@ const OrderSummary = () => {
   const { back, push } = useRouter();
   const {
     selectedAddress,
+    orderType,
+    recipientName,
+    recipientPhone,
     fuelType,
     quantity,
     frequency,
@@ -27,6 +30,7 @@ const OrderSummary = () => {
 
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [isSuccessful, setIsSuccessful] = useState(false);
+  const [createdOrderId, setCreatedOrderId] = useState<string>("");
 
   useEffect(() => {
     let active = true;
@@ -48,19 +52,51 @@ const OrderSummary = () => {
   const serviceCharge = 0;
   const grandTotal = fuelSubtotal + deliveryFee + serviceCharge;
 
-  async function handlePay() {
+  async function handlePay(pin: string): Promise<boolean> {
     if (!selectedSupplier) {
       toast.add({
         type: "error",
         description: "Please select a supplier first.",
       });
       push("/user/order/suppliers-found");
-      return;
+      return false;
+    }
+
+    const deliveryAddress = selectedAddress?.display_name?.trim();
+    if (!deliveryAddress) {
+      toast.add({
+        type: "error",
+        description: "Please select a delivery address.",
+      });
+      push("/user/order/location");
+      return false;
+    }
+
+    const isFriendOrder = orderType === "others";
+    if (
+      isFriendOrder &&
+      (!recipientName.trim() || !recipientPhone.trim())
+    ) {
+      toast.add({
+        type: "error",
+        description: "Please enter the recipient's name and phone number.",
+      });
+      push("/user/order/step-2");
+      return false;
     }
 
     const res = await createOrder({
       managerId: selectedSupplier.managerId,
-      deliveryAddress: selectedAddress?.display_name,
+      deliveryAddress,
+      paymentPin: pin,
+      orderFor: isFriendOrder ? "friend" : "self",
+      ...(isFriendOrder
+        ? {
+            recipientName: recipientName.trim(),
+            recipientPhone: recipientPhone.trim(),
+          }
+        : {}),
+      frequency: frequency === "Recurring" ? "recurring" : "one-time",
       items: [
         {
           product_id: selectedSupplier.productId,
@@ -76,7 +112,7 @@ const OrderSummary = () => {
         description:
           res.message || "Could not place your order. Please try again.",
       });
-      return;
+      return false;
     }
 
     const data = res.data as Record<string, unknown> | undefined;
@@ -92,7 +128,7 @@ const OrderSummary = () => {
       fuelType: selectedSupplier.fuelType || fuelType,
       quantity,
       pricePerLitre,
-      deliveryAddress: selectedAddress?.display_name || "Delivery address",
+      deliveryAddress,
       deliveryFee,
       serviceCharge,
       totalAmount: Number(orderObj?.totalAmount ?? grandTotal) || grandTotal,
@@ -100,12 +136,17 @@ const OrderSummary = () => {
       createdAt: String(orderObj?.createdAt ?? new Date().toISOString()),
     });
 
+    setCreatedOrderId(orderId);
     setIsSuccessful(true);
+    return true;
   }
 
   if (isSuccessful) {
+    const receiptHref = createdOrderId
+      ? `/user/order/receipt?orderId=${encodeURIComponent(createdOrderId)}`
+      : "/user/order/receipt";
     return (
-      <SuccessAnimation link={"/user/order/receipt"} time={2500}>
+      <SuccessAnimation link={receiptHref} time={2500}>
         <div className="flex flex-col items-center justify-center gap-4 text-white">
           <h3 className="text-3xl">Payment Successful</h3>
           <p>Your order is on its way</p>

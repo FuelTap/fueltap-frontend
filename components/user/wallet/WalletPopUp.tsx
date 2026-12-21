@@ -35,7 +35,7 @@ interface WalletPopupProps {
   amount: number;
   walletBalance: number;
   disabled?: boolean;
-  OnPay: (pin: string) => Promise<void> | void;
+  OnPay: (pin: string) => Promise<boolean | void> | boolean | void;
 }
 
 const WalletPopup = ({
@@ -59,9 +59,11 @@ const WalletPopup = ({
     if (submitting) return;
     setSubmitting(true);
     try {
-      await OnPay(data.pin);
-      reset();
-      setOpen(false);
+      const result = await OnPay(data.pin);
+      if (result !== false) {
+        reset();
+        setOpen(false);
+      }
     } finally {
       setSubmitting(false);
     }

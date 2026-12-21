@@ -28,7 +28,11 @@ const ChangePassword = ({ onCancel, setPassUpdate }: ChangePasswordProps) => {
   const { logout } = useAuth();
   const form = useForm<ChangePasswordSchemaInput>({
     resolver: zodResolver(changePasswordSchema),
-    defaultValues: {},
+    defaultValues: {
+      current_password: "",
+      new_password: "",
+      confirm_password: "",
+    },
   });
 
   const password = form.watch("new_password") || "";

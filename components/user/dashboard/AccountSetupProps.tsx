@@ -23,7 +23,7 @@ const getVerificationSteps = (
     isCompleted: true,
     lockedReason: undefined,
     icon: <Mail className="text-green-500" />,
-    actionLink: "/user/verify-email",
+    actionLink: "/verify-email",
     actionText: "Verify Email",
   },
   {
